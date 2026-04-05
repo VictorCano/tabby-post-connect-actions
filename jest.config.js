@@ -7,5 +7,7 @@ module.exports = {
   moduleNameMapper: {
     '^tabby-core$': '<rootDir>/test/__mocks__/tabby-core',
     '^tabby-terminal$': '<rootDir>/test/__mocks__/tabby-terminal',
+    '^@angular/core$': '<rootDir>/test/__mocks__/@angular/core',
+    '^@angular/common$': '<rootDir>/test/__mocks__/@angular/common',
   },
 };
