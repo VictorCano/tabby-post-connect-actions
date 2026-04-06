@@ -1,5 +1,8 @@
 # tabby-post-connect-actions
 
+[![npm version](https://img.shields.io/npm/v/tabby-post-connect-actions.svg)](https://www.npmjs.com/package/tabby-post-connect-actions)
+[![npm downloads](https://img.shields.io/npm/dm/tabby-post-connect-actions.svg)](https://www.npmjs.com/package/tabby-post-connect-actions)
+
 A [Tabby](https://tabby.sh/) plugin that adds per-profile working directory and post-connect script execution for SSH and Local shell connections.
 
 ## About
@@ -17,11 +20,18 @@ It does not replace or interfere with existing login scripts — both systems ru
 3. Search for `tabby-post-connect-actions`
 4. Click Install
 
-### From npm
+### Manual install
+
+From Tabby's plugin directory:
 
 ```bash
-npm install -g tabby-post-connect-actions
+cd "$(echo ~/Library/Application\ Support/tabby/plugins)" # macOS
+# cd "%APPDATA%/tabby/plugins"                             # Windows
+# cd ~/.config/tabby/plugins                               # Linux
+npm install tabby-post-connect-actions --legacy-peer-deps
 ```
+
+Then restart Tabby.
 
 ## Configuration
 
