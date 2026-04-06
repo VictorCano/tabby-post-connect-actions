@@ -1,16 +1,24 @@
-import { Injectable } from '@angular/core';
+import { Injectable, Inject } from '@angular/core';
+import { ConfigService } from 'tabby-core';
 import { TerminalDecorator, BaseTerminalTabComponent, BaseSession } from 'tabby-terminal';
-import { PostConnectActionsConfig } from './configProvider';
+import { PostConnectActionsProfileConfig, DEFAULT_PROFILE_CONFIG } from './configProvider';
 import { waitForPrompt } from './promptDetector';
 
 type AnyTab = BaseTerminalTabComponent & { [key: string]: any };
 
-function getPostConnectActions(tab: AnyTab): PostConnectActionsConfig | null {
-  const config = tab.profile?.options?.postConnectActions;
-  if (!config) {
+function getPostConnectActions(
+  tab: AnyTab,
+  config: ConfigService,
+): PostConnectActionsProfileConfig | null {
+  const profileId = tab.profile?.id;
+  if (!profileId) {
     return null;
   }
-  return config;
+  const profiles = config.store?.postConnectActions?.profiles;
+  if (!profiles || !profiles[profileId]) {
+    return null;
+  }
+  return { ...DEFAULT_PROFILE_CONFIG, ...profiles[profileId] };
 }
 
 function isSSH(tab: AnyTab): boolean {
@@ -35,6 +43,10 @@ function sendLines(tab: AnyTab, lines: string[]): Promise<void> {
 
 @Injectable()
 export class PostConnectDecorator extends TerminalDecorator {
+  constructor(@Inject(ConfigService) private config: ConfigService) {
+    super();
+  }
+
   attach(tab: AnyTab): void {
     if (tab.session) {
       this.onSession(tab, tab.session);
@@ -51,7 +63,7 @@ export class PostConnectDecorator extends TerminalDecorator {
   }
 
   private async onSession(tab: AnyTab, session: BaseSession): Promise<void> {
-    const config = getPostConnectActions(tab);
+    const config = getPostConnectActions(tab, this.config);
     if (!config) {
       return;
     }

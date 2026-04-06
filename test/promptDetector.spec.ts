@@ -74,4 +74,26 @@ describe('waitForPrompt', () => {
     const result = await promise;
     expect(result).toBe('detected');
   });
+
+  it('should detect prompt through ANSI escape codes', async () => {
+    const promise = waitForPrompt(output$, { waitForPrompt: true, promptTimeout: 5000 });
+    output$.next('\x1b[32muser@host\x1b[0m:\x1b[34m~\x1b[0m$ ');
+    const result = await promise;
+    expect(result).toBe('detected');
+  });
+
+  it('should detect prompt with OSC escape sequences', async () => {
+    const promise = waitForPrompt(output$, { waitForPrompt: true, promptTimeout: 5000 });
+    output$.next('\x1b]0;user@host:~\x07user@host:~$ ');
+    const result = await promise;
+    expect(result).toBe('detected');
+  });
+
+  it('should detect prompt accumulated across multiple chunks with ANSI', async () => {
+    const promise = waitForPrompt(output$, { waitForPrompt: true, promptTimeout: 5000 });
+    output$.next('\x1b[32muser@host\x1b[0m');
+    output$.next(':\x1b[34m~\x1b[0m$ ');
+    const result = await promise;
+    expect(result).toBe('detected');
+  });
 });

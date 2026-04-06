@@ -1,0 +1,84 @@
+h3 Post-Connect Actions
+
+.alert.alert-info(*ngIf='profiles.length === 0 && availableProfiles.length === 0')
+  | No profiles found.
+
+div(*ngFor='let profile of profiles; let i = index')
+  .d-flex.align-items-center.mb-2
+    h5.m-0.flex-grow-1
+      i.fas.fa-terminal.mr-2
+      | {{profile.name}}
+      small.text-muted ({{profile.type}})
+    button.btn.btn-outline-danger.btn-sm((click)='removeProfile(i)')
+      i.fas.fa-trash
+      |  Remove
+  hr.mt-1.mb-2
+
+  .form-line
+    .header
+      .title Working Directory
+      .description Change to this directory after connecting
+    input.form-control(
+      type='text',
+      placeholder='/home/user/projects',
+      [(ngModel)]='profile.config.workingDirectory',
+      (ngModelChange)='save()'
+    )
+
+  .form-line
+    .header
+      .title CD Method
+      .description "send" types cd command, "command" uses cd + exec $SHELL
+    select.form-control(
+      [(ngModel)]='profile.config.cdMethod',
+      (ngModelChange)='save()'
+    )
+      option(value='send') send
+      option(value='command') command
+
+  .form-line
+    .header
+      .title Post-Connect Script
+      .description Commands to run after connecting (one per line)
+    textarea.form-control(
+      rows='4',
+      placeholder="echo 'connected'\nls -la",
+      [(ngModel)]='profile.config.postConnectScript',
+      (ngModelChange)='save()'
+    )
+
+  .form-line
+    .header
+      .title Wait for Prompt
+      .description Wait for shell prompt before executing commands
+    select.form-control(
+      [(ngModel)]='profile.config.waitForPrompt',
+      (ngModelChange)='save()'
+    )
+      option([ngValue]='true') Yes
+      option([ngValue]='false') No
+
+  .form-line(*ngIf='profile.config.waitForPrompt')
+    .header
+      .title Prompt Timeout (ms)
+      .description Maximum wait time for shell prompt
+    input.form-control(
+      type='number',
+      [(ngModel)]='profile.config.promptTimeout',
+      (ngModelChange)='save()'
+    )
+
+  hr.mb-4
+
+.form-line
+  .header
+    .title Add Profile
+    .description Select a profile to configure post-connect actions
+  .input-group
+    select.form-control([(ngModel)]='selectedProfileId')
+      option(value='') -- Select a profile --
+      option(*ngFor='let p of availableProfiles', [value]='p.id') {{p.name}} ({{p.type}})
+    .input-group-append
+      button.btn.btn-primary([disabled]='!selectedProfileId', (click)='addProfile()')
+        i.fas.fa-plus
+        |  Add

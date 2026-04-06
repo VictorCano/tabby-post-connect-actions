@@ -2,9 +2,21 @@ const path = require('path');
 
 module.exports = {
   target: 'node',
-  entry: './src/index.ts',
+  entry: 'src/index.ts',
   devtool: 'source-map',
-  mode: 'production',
+  context: __dirname,
+  mode: 'development',
+  output: {
+    path: path.resolve(__dirname, 'dist'),
+    filename: 'index.js',
+    pathinfo: true,
+    libraryTarget: 'umd',
+    devtoolModuleFilenameTemplate: 'webpack-tabby-post-connect-actions:///[resource-path]',
+  },
+  resolve: {
+    modules: ['.', 'src', 'node_modules'].map(x => path.join(__dirname, x)),
+    extensions: ['.ts', '.js'],
+  },
   module: {
     rules: [
       {
@@ -12,16 +24,8 @@ module.exports = {
         use: 'ts-loader',
         exclude: /node_modules/,
       },
+      { test: /\.pug$/, use: ['apply-loader', 'pug-loader'] },
     ],
-  },
-  resolve: {
-    extensions: ['.ts', '.js'],
-  },
-  output: {
-    filename: 'index.js',
-    path: path.resolve(__dirname, 'dist'),
-    libraryTarget: 'umd',
-    libraryExport: 'default',
   },
   externals: [
     'fs',

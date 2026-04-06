@@ -1,7 +1,26 @@
 import { Subject } from 'rxjs';
 import { PostConnectDecorator } from '../src/postConnectDecorator';
 
-function createMockTab(profileOptions: Record<string, any> = {}, profileType = 'ssh') {
+function createMockConfig(profileId: string, profileOptions: Record<string, any> = {}) {
+  return {
+    store: {
+      postConnectActions: {
+        profiles: {
+          [profileId]: {
+            workingDirectory: '',
+            postConnectScript: '',
+            cdMethod: 'send' as const,
+            waitForPrompt: false,
+            promptTimeout: 5000,
+            ...profileOptions,
+          },
+        },
+      },
+    },
+  };
+}
+
+function createMockTab(profileId = 'test-profile', profileType = 'ssh') {
   const sessionOutput$ = new Subject<string>();
   const session = {
     output$: sessionOutput$,
@@ -14,17 +33,8 @@ function createMockTab(profileOptions: Record<string, any> = {}, profileType = '
     sessionChanged$,
     sendInput,
     profile: {
+      id: profileId,
       type: profileType,
-      options: {
-        postConnectActions: {
-          workingDirectory: '',
-          postConnectScript: '',
-          cdMethod: 'send' as const,
-          waitForPrompt: false,
-          promptTimeout: 5000,
-          ...profileOptions,
-        },
-      },
     },
   };
 
@@ -40,17 +50,24 @@ function delay(ms: number): Promise<void> {
 }
 
 describe('PostConnectDecorator', () => {
-  let decorator: PostConnectDecorator;
+  it('should skip when no config for profile', async () => {
+    const config = { store: { postConnectActions: { profiles: {} } } };
+    const decorator = new PostConnectDecorator(config as any);
+    const { tab } = createMockTab();
 
-  beforeEach(() => {
-    decorator = new PostConnectDecorator();
+    decorator.attach(tab as any);
+    await flushPromises();
+
+    expect(tab.sendInput).not.toHaveBeenCalled();
   });
 
-  it('should skip when no postConnectActions configured', async () => {
-    const { tab } = createMockTab({
+  it('should skip when workingDirectory and postConnectScript are empty', async () => {
+    const config = createMockConfig('test-profile', {
       workingDirectory: '',
       postConnectScript: '',
     });
+    const decorator = new PostConnectDecorator(config as any);
+    const { tab } = createMockTab();
 
     decorator.attach(tab as any);
     await flushPromises();
@@ -59,11 +76,12 @@ describe('PostConnectDecorator', () => {
   });
 
   it('should send cd command with "send" method', async () => {
-    const { tab } = createMockTab({
+    const config = createMockConfig('test-profile', {
       workingDirectory: '/var/www',
       cdMethod: 'send',
-      waitForPrompt: false,
     });
+    const decorator = new PostConnectDecorator(config as any);
+    const { tab } = createMockTab();
 
     decorator.attach(tab as any);
     await flushPromises();
@@ -72,14 +90,12 @@ describe('PostConnectDecorator', () => {
   });
 
   it('should send cd && exec $SHELL with "command" method for SSH', async () => {
-    const { tab } = createMockTab(
-      {
-        workingDirectory: '/var/www',
-        cdMethod: 'command',
-        waitForPrompt: false,
-      },
-      'ssh',
-    );
+    const config = createMockConfig('test-profile', {
+      workingDirectory: '/var/www',
+      cdMethod: 'command',
+    });
+    const decorator = new PostConnectDecorator(config as any);
+    const { tab } = createMockTab('test-profile', 'ssh');
 
     decorator.attach(tab as any);
     await flushPromises();
@@ -88,14 +104,12 @@ describe('PostConnectDecorator', () => {
   });
 
   it('should fall back to "send" for "command" method on local shell', async () => {
-    const { tab } = createMockTab(
-      {
-        workingDirectory: '/var/www',
-        cdMethod: 'command',
-        waitForPrompt: false,
-      },
-      'local',
-    );
+    const config = createMockConfig('test-profile', {
+      workingDirectory: '/var/www',
+      cdMethod: 'command',
+    });
+    const decorator = new PostConnectDecorator(config as any);
+    const { tab } = createMockTab('test-profile', 'local');
 
     decorator.attach(tab as any);
     await flushPromises();
@@ -104,11 +118,12 @@ describe('PostConnectDecorator', () => {
   });
 
   it('should execute post-connect script lines after cd', async () => {
-    const { tab } = createMockTab({
+    const config = createMockConfig('test-profile', {
       workingDirectory: '/app',
       postConnectScript: 'source .env\nnvm use 18',
-      waitForPrompt: false,
     });
+    const decorator = new PostConnectDecorator(config as any);
+    const { tab } = createMockTab();
 
     decorator.attach(tab as any);
     await delay(200);
@@ -120,11 +135,12 @@ describe('PostConnectDecorator', () => {
   });
 
   it('should execute script without cd when workingDirectory is empty', async () => {
-    const { tab } = createMockTab({
+    const config = createMockConfig('test-profile', {
       workingDirectory: '',
       postConnectScript: 'echo hello',
-      waitForPrompt: false,
     });
+    const decorator = new PostConnectDecorator(config as any);
+    const { tab } = createMockTab();
 
     decorator.attach(tab as any);
     await delay(100);
@@ -135,11 +151,13 @@ describe('PostConnectDecorator', () => {
   });
 
   it('should wait for prompt before executing', async () => {
-    const { tab, sessionOutput$ } = createMockTab({
+    const config = createMockConfig('test-profile', {
       workingDirectory: '/app',
       waitForPrompt: true,
       promptTimeout: 5000,
     });
+    const decorator = new PostConnectDecorator(config as any);
+    const { tab, sessionOutput$ } = createMockTab();
 
     decorator.attach(tab as any);
     await flushPromises();
@@ -153,11 +171,13 @@ describe('PostConnectDecorator', () => {
   });
 
   it('should execute after timeout when no prompt detected', async () => {
-    const { tab } = createMockTab({
+    const config = createMockConfig('test-profile', {
       workingDirectory: '/app',
       waitForPrompt: true,
       promptTimeout: 100,
     });
+    const decorator = new PostConnectDecorator(config as any);
+    const { tab } = createMockTab();
 
     decorator.attach(tab as any);
     await delay(200);
@@ -166,10 +186,11 @@ describe('PostConnectDecorator', () => {
   });
 
   it('should re-run actions on reconnect', async () => {
-    const { tab, sessionChanged$ } = createMockTab({
+    const config = createMockConfig('test-profile', {
       workingDirectory: '/app',
-      waitForPrompt: false,
     });
+    const decorator = new PostConnectDecorator(config as any);
+    const { tab, sessionChanged$ } = createMockTab();
 
     decorator.attach(tab as any);
     await flushPromises();
@@ -186,10 +207,11 @@ describe('PostConnectDecorator', () => {
   });
 
   it('should skip empty lines in post-connect script', async () => {
-    const { tab } = createMockTab({
+    const config = createMockConfig('test-profile', {
       postConnectScript: 'echo a\n\necho b\n',
-      waitForPrompt: false,
     });
+    const decorator = new PostConnectDecorator(config as any);
+    const { tab } = createMockTab();
 
     decorator.attach(tab as any);
     await delay(200);
@@ -201,10 +223,11 @@ describe('PostConnectDecorator', () => {
   });
 
   it('should clean up on detach', () => {
-    const { tab } = createMockTab({
+    const config = createMockConfig('test-profile', {
       workingDirectory: '/app',
-      waitForPrompt: false,
     });
+    const decorator = new PostConnectDecorator(config as any);
+    const { tab } = createMockTab();
 
     decorator.attach(tab as any);
     expect(() => decorator.detach(tab as any)).not.toThrow();
